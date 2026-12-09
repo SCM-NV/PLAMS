@@ -40,6 +40,7 @@ This changelog is effective from the 2025 releases.
 * BAND fragment jobs apply per-fragment settings and create the full-system job when a custom atom mapping is supplied
 * AMS workers report unsupported typed input models clearly, and MD result helpers validate the equilibration fraction and missing density history
 * `Molecule.rmsd` works with the default `ignore_hydrogen=False` and raises `MoleculeError` for mismatched molecule sizes or atom types
+* AMS jobs running as Slurm job steps get one core per process on clusters with hyperthreading that allocate one task per core by default (`CR_ONE_TASK_PER_CORE`); two processes of a job could be bound to the same hardware thread
 
 ## 2026.104
 
