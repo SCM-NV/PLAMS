@@ -13,6 +13,7 @@ This changelog is effective from the 2025 releases.
 
 ### Fixed
 * Xvfb backend for `view` function with 0 display value
+* AMS jobs running as Slurm job steps get one core per process on clusters with hyperthreading that allocate one task per core by default (`CR_ONE_TASK_PER_CORE`); two processes of a job could be bound to the same hardware thread
 
 ## 2026.104
 

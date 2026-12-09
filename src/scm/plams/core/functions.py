@@ -228,6 +228,22 @@ def _init_slurm() -> Optional[Settings]:
         os.environ["SCM_SRUN_OPTIONS"] += " --exact"
     else:
         os.environ["SCM_SRUN_OPTIONS"] += " --exclusive"
+    # With hyperthreading and one task per core as the cluster's default (CR_ONE_TASK_PER_CORE), such a step counts
+    # hardware threads and gets half the cores it needs, but its tasks are still bound one per core: two tasks then
+    # share one hardware thread. Passing the job's own limit to the step avoids this.
+    # srun reads SLURM_NTASKS_PER_CORE itself, but Slurm only sets it if the job was submitted with --ntasks-per-core.
+    if "SLURM_NTASKS_PER_CORE" not in os.environ:
+        try:
+            squeue = subprocess.run(
+                ["squeue", "-h", "-j", os.environ["SLURM_JOB_ID"], "-O", "NTPerCore"],
+                stdout=subprocess.PIPE,
+                timeout=60,
+            )
+            ntasks_per_core = squeue.stdout.decode().split()[0]
+        except Exception:
+            ntasks_per_core = "*"
+        if ntasks_per_core.isdigit():  # "*" for a job without a limit
+            os.environ["SCM_SRUN_OPTIONS"] += f" --ntasks-per-core={ntasks_per_core}"
 
     return ret
 

@@ -322,6 +322,49 @@ config.default_jobrunner = GridRunner(grid=grid_config, sleepstep=30)
             else:
                 assert config.slurm is None
 
+    @pytest.mark.parametrize(
+        "env,squeue_output,expected",
+        [
+            (None, "1                   \n", " --ntasks-per-core=1"),
+            (None, "2                   \n", " --ntasks-per-core=2"),
+            (None, "*                   \n", ""),
+            (None, "", ""),
+            (None, None, ""),
+            ("2", "1                   \n", ""),
+        ],
+        ids=["limit_1", "limit_2", "no_limit", "no_output", "no_squeue", "set_in_environment"],
+    )
+    def test_init_passes_tasks_per_core_of_slurm_job_to_srun(self, env, squeue_output, expected, monkeypatch, config):
+        # When running under slurm
+        monkeypatch.setenv("SLURM_JOB_ID", "123456")
+        monkeypatch.setenv("SLURM_TASKS_PER_NODE", "16")
+        monkeypatch.setenv("SCM_SRUN_OPTIONS", "")
+        if env is not None:
+            monkeypatch.setenv("SLURM_NTASKS_PER_CORE", env)
+        else:
+            monkeypatch.delenv("SLURM_NTASKS_PER_CORE", raising=False)
+
+        commands = []
+
+        def mock_run(command, **kwargs):
+            commands.append(command)
+            if command[0] == "squeue" and squeue_output is None:
+                raise FileNotFoundError()
+            mock_result = MagicMock()
+            mock_result.returncode = 0
+            mock_result.stdout = (squeue_output if command[0] == "squeue" else "slurm 26.05.5").encode()
+            return mock_result
+
+        with patch("scm.plams.core.functions.subprocess.run", side_effect=mock_run):
+            _init()
+
+        # Then the tasks-per-core limit of the job is passed to srun, unless srun gets it from the environment
+        assert os.environ["SCM_SRUN_OPTIONS"] == "-m block:block:block,NoPack --use-min-nodes --exact" + expected
+        if env is None:
+            assert commands[-1] == ["squeue", "-h", "-j", "123456", "-O", "NTPerCore"]
+        else:
+            assert all(command[0] != "squeue" for command in commands)
+
     def test_finish_awaits_plams_threads(self, config, mock_jobmanager):
         # When set flag on settings object on a different thread
         config.init = True
