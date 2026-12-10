@@ -324,7 +324,7 @@ class AMSMDJob(AMSJob):
                 velocities = (other_job.results.rkfpath(), frame)
                 molecule = other_job.results.get_history_molecule(frame)
             else:
-                velocities = other_job
+                velocities = other_job.results.rkfpath()
                 molecule = other_job.results.get_main_molecule()
         else:
             velocities = None
