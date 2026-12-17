@@ -204,6 +204,18 @@ class TestSettings:
         assert nested_mutable_settings[("immutable", "key", 2)] == ["mutable", "value", 2]
         assert nested_mutable_settings[("immutable", "key", 3)][("immutable", "key", 4)] == ["mutable", "new value", 4]
 
+    def test_copy_deep_copies_input_models(self) -> None:
+        inputs = pytest.importorskip("scm.inputs")
+        settings = Settings()
+        settings.input = inputs.AMS(Task="SinglePoint", Engine=inputs.ADF(Basis={"Type": "DZP"}))
+
+        copied = settings.copy()
+        copied.input.Task = "GeometryOptimization"
+        copied.input.Engine.Basis.Type = "TZP"
+
+        assert settings.input.Task == "SinglePoint"
+        assert settings.input.Engine.Basis.Type == "DZP"
+
     def test_settings_soft_update_does_not_overwrite_existing(self, nested_settings, extra_nested_settings):
         # Soft update new settings
         nested_settings.soft_update(extra_nested_settings)

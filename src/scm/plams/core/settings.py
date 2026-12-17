@@ -26,6 +26,13 @@ from collections.abc import Iterable as ColIterable
 
 from scm.plams.core.threading_utils import LazyWrapper
 
+try:
+    from scm.inputs import InputModel
+
+    _has_scm_inputs = True
+except ImportError:
+    _has_scm_inputs = False
+
 __all__ = [
     "Settings",
     "SafeRunSettings",
@@ -90,7 +97,9 @@ class Settings(dict):
     def copy(self: TSelf) -> TSelf:
         """Return a new instance that is a copy of this one. Nested |Settings| instances are copied recursively, not linked.
 
-        In practice this method works as a shallow copy: all "proper values" (leaf nodes) in the returned copy point to the same objects as the original instance (unless they are immutable, like ``int`` or ``tuple``). However, nested |Settings| instances (internal nodes) are copied in a deep-copy fashion. In other words, copying a |Settings| instance creates a brand new "tree skeleton" and populates its leaf nodes with values taken directly from the original instance.
+        Nested |Settings| instances are copied recursively, and embedded ``scm.inputs.InputModel`` instances
+        (including engine and block models) are deep-copied. Other leaf values, such as lists and sets,
+        remain shared with the original instance.
 
         This behavior is illustrated by the following example::
 
@@ -126,6 +135,8 @@ class Settings(dict):
         for name in self:
             if isinstance(self[name], Settings):
                 ret[name] = self[name].copy()
+            elif _has_scm_inputs and isinstance(self[name], InputModel):
+                ret[name] = self[name].model_copy(deep=True)
             else:
                 ret[name] = self[name]
         return ret
