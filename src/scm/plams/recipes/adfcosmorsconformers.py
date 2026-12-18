@@ -306,8 +306,13 @@ class ADFCOSMORSConfJob(MultiJob):
 
         # prepare gas phase rkf files for per-conformer COSMO + DENSF reruns
         rkf_path = Path(self.adf_gas_job.results.rkfpath()).parent
-        gas_rkf_path = list(rkf_path.glob("go*"))
-        gas_rkf_path = sorted(gas_rkf_path, key=lambda p: int(re.search(r"go(\d+)", p.as_posix()).group(1)))
+        pattern = r"Score_(\d+)" if self.adf_singlepoint else r"go(\d+)"
+        indexed_paths = []
+        for path in rkf_path.iterdir():
+            match = re.fullmatch(pattern, path.name)
+            if match is not None and path.is_dir():
+                indexed_paths.append((int(match.group(1)), path))
+        gas_rkf_path = [path for _, path in sorted(indexed_paths)]
 
         au2ha = Units.conversion_factor("au", "hartree")
         gas_rkf_energy = []
