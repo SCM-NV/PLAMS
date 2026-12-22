@@ -23,7 +23,7 @@ def modify_signature(app, what, name, obj, options, signature, return_annotation
 def setup(app):
     if not tags.has("scm_theme"):
         app.add_css_file("boxes.css")
-    app.add_directive("warning", Danger)
+    app.add_directive("warning", Danger, override=True)
     app.add_directive("technical", Important)
     app.connect("autodoc-process-signature", modify_signature)
 
