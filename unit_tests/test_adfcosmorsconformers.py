@@ -1,13 +1,46 @@
+from pathlib import Path
+from unittest.mock import Mock, call
+
 import pytest
 
 pytest.importorskip("scm.base")
 pytest.importorskip("scm.conformers")
 
-from scm.base import ChemicalSystem
+from scm.base import ChemicalSystem, KFFile
 from scm.conformers import ConformersJob
 from scm.plams import Atom, Molecule, Settings
 from scm.plams.core.enums import JobStatus
 from scm.plams.recipes.adfcosmorsconformers import ADFCOSMORSConfFilter, ADFCOSMORSConfJob
+
+
+@pytest.mark.parametrize("singlepoint", [False, True])
+def test_mesp_gas_result_folders(singlepoint: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    molecule = Molecule()
+    molecule.add_atom(Atom(symbol="He"))
+    job = ADFCOSMORSConfJob(molecule, adf_singlepoint=singlepoint, hbc_from_MESP=True)
+    prefix = "Score_" if singlepoint else "go"
+    for index in [10, 0, 2]:
+        folder = tmp_path / f"{prefix}{index}"
+        folder.mkdir()
+        with KFFile(str(folder / "adf.rkf")) as rkf:
+            rkf.write("AMSResults", "Energy", -1.0)
+
+    (tmp_path / f"{prefix}notes").mkdir()
+    (tmp_path / f"{prefix}99").touch()
+
+    job.adf_gas_job = Mock()
+    job.adf_gas_job.results.rkfpath.return_value = str(tmp_path / "conformers.rkf")
+    job.final_adf_job = Mock(path=str(tmp_path))
+    job.final_adf_job.results.get_energies.return_value = [-1.0] * 3
+    make_cosmo = Mock()
+    monkeypatch.setattr(job, "_make_cosmo_job", make_cosmo)
+    monkeypatch.setattr(job, "_make_densf_job", Mock())
+    monkeypatch.setattr(job, "_make_conformer_coskf", Mock())
+
+    job._iterate_conformers_mesp()
+
+    # Equal energies expose folder ordering rather than energy-based reordering.
+    assert make_cosmo.call_args_list == [call(tmp_path / f"{prefix}{index}", i) for i, index in enumerate([0, 2, 10])]
 
 
 @pytest.mark.parametrize("use_system", [False, True])
