@@ -1,3 +1,5 @@
+import copy
+import pickle
 from pathlib import Path
 from typing import Type
 from unittest.mock import MagicMock, patch
@@ -198,3 +200,17 @@ def test_scan_density_job_accepts_input(typed: bool) -> None:
     deformation = job.settings.input.ams.MolecularDynamics.Deformation
     assert len(deformation.TargetLength.split()) == 3
     assert deformation.StartStep == 1
+
+
+def test_restart_from_settings_are_pickleable_and_deepcopyable() -> None:
+    previous = AMSNVTJob(molecule=_periodic_molecule(), nsteps=10)
+    with (
+        patch.object(previous.results, "rkfpath", return_value="/previous/ams.rkf"),
+        patch.object(previous.results, "get_main_molecule", return_value=_periodic_molecule()),
+    ):
+        restarted = AMSMDJob.restart_from(previous, nsteps=20)
+
+    assert restarted.settings.input.ams.MolecularDynamics.InitialVelocities.Type == "FromFile"
+    assert restarted.settings.input.ams.MolecularDynamics.InitialVelocities.File == "/previous/ams.rkf"
+    assert copy.deepcopy(restarted.settings) == restarted.settings
+    assert pickle.loads(pickle.dumps(restarted.settings)) == restarted.settings
